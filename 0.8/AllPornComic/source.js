@@ -730,7 +730,7 @@ var _Sources = (() => {
   var import_types = __toESM(require_lib());
   var APC_DOMAIN = "https://allporncomic.com";
   var AllPornComicInfo = {
-    version: "1.0.0",
+    version: "1.0.1",
     name: "AllPornComic",
     icon: "icon.png",
     author: "LaizyWaizy",
@@ -787,12 +787,13 @@ var _Sources = (() => {
       $(".genres-content a, .tags-content a").each((_, el) => {
         const label = $(el).text().trim();
         const href = $(el).attr("href") ?? "";
-        const id = href.split("/").filter(Boolean).pop() ?? label.toLowerCase();
-        if (label && !tags.some((t) => t.id === id)) {
+        const match = href.match(/\/((?:porncomic-genre|porncomic-tag)\/[^/?#]+)/);
+        const id = match ? match[1] : "";
+        if (label && id && !tags.some((t) => t.id === id)) {
           tags.push(App.createTag({ id, label }));
         }
       });
-      const tagSections = tags.length > 0 ? [App.createTagSection({ id: "0", label: "Genres", tags })] : [];
+      const tagSections = tags.length > 0 ? [App.createTagSection({ id: "genres", label: "Genres", tags })] : [];
       return App.createSourceManga({
         id: mangaId,
         mangaInfo: App.createMangaInfo({
@@ -855,10 +856,47 @@ var _Sources = (() => {
         pages
       });
     }
+    async getSearchTags() {
+      const request = App.createRequest({
+        url: `${APC_DOMAIN}/home-3/`,
+        method: "GET"
+      });
+      const response = await this.requestManager.schedule(request, 1);
+      const $ = this.cheerio.load(response.data);
+      const genres = [];
+      const seen = /* @__PURE__ */ new Set();
+      $('a[href*="/porncomic-genre/"]').each((_, el) => {
+        const href = $(el).attr("href") ?? "";
+        const match = href.match(/\/(porncomic-genre\/[^/?#]+)/);
+        if (!match) return;
+        const id = match[1];
+        if (seen.has(id)) return;
+        const label = $(el).clone().children().remove().end().text().trim();
+        if (!label) return;
+        seen.add(id);
+        genres.push(App.createTag({ id, label }));
+      });
+      genres.sort((a, b) => a.label.localeCompare(b.label));
+      return [
+        App.createTagSection({
+          id: "genres",
+          label: "Genres",
+          tags: genres
+        })
+      ];
+    }
     async getSearchResults(query, metadata) {
       const page = metadata?.page ?? 1;
       const searchTerm = encodeURIComponent(query.title ?? "");
-      const url = searchTerm ? `${APC_DOMAIN}/page/${page}/?s=${searchTerm}&post_type=wp-manga` : `${APC_DOMAIN}/home-3/page/${page}/`;
+      const selectedTag = query.includedTags?.[0]?.id;
+      let url;
+      if (searchTerm) {
+        url = `${APC_DOMAIN}/page/${page}/?s=${searchTerm}&post_type=wp-manga`;
+      } else if (selectedTag) {
+        url = `${APC_DOMAIN}/${selectedTag}/page/${page}/`;
+      } else {
+        url = `${APC_DOMAIN}/home-3/page/${page}/`;
+      }
       const request = App.createRequest({
         url,
         method: "GET"
