@@ -24,7 +24,7 @@ import {
 const APC_DOMAIN = 'https://allporncomic.com'
 
 export const AllPornComicInfo: SourceInfo = {
-    version: '1.0.0',
+    version: '1.0.1',
     name: 'AllPornComic',
     icon: 'icon.png',
     author: 'LaizyWaizy',
@@ -88,14 +88,15 @@ export class AllPornComic implements SearchResultsProviding, MangaProviding, Cha
         $('.genres-content a, .tags-content a').each((_, el) => {
             const label = $(el).text().trim()
             const href = $(el).attr('href') ?? ''
-            const id = href.split('/').filter(Boolean).pop() ?? label.toLowerCase()
-            if (label && !tags.some((t) => t.id === id)) {
+            const match = href.match(/\/((?:porncomic-genre|porncomic-tag)\/[^/?#]+)/)
+            const id = match ? match[1] : ''
+            if (label && id && !tags.some((t) => t.id === id)) {
                 tags.push(App.createTag({ id, label }))
             }
         })
 
         const tagSections: TagSection[] = tags.length > 0
-            ? [App.createTagSection({ id: '0', label: 'Genres', tags })]
+            ? [App.createTagSection({ id: 'genres', label: 'Genres', tags })]
             : []
 
         return App.createSourceManga({
@@ -175,12 +176,56 @@ export class AllPornComic implements SearchResultsProviding, MangaProviding, Cha
         })
     }
 
+    async getSearchTags(): Promise<TagSection[]> {
+        const request = App.createRequest({
+            url: `${APC_DOMAIN}/home-3/`,
+            method: 'GET'
+        })
+        const response = await this.requestManager.schedule(request, 1)
+        const $ = this.cheerio.load(response.data as string)
+
+        const genres: Tag[] = []
+        const seen = new Set<string>()
+
+        $('a[href*="/porncomic-genre/"]').each((_, el) => {
+            const href = $(el).attr('href') ?? ''
+            const match = href.match(/\/(porncomic-genre\/[^/?#]+)/)
+            if (!match) return
+
+            const id = match[1]
+            if (seen.has(id)) return
+
+            const label = $(el).clone().children().remove().end().text().trim()
+            if (!label) return
+
+            seen.add(id)
+            genres.push(App.createTag({ id, label }))
+        })
+
+        genres.sort((a, b) => a.label.localeCompare(b.label))
+
+        return [
+            App.createTagSection({
+                id: 'genres',
+                label: 'Genres',
+                tags: genres
+            })
+        ]
+    }
+
     async getSearchResults(query: SearchRequest, metadata: any): Promise<PagedResults> {
         const page: number = metadata?.page ?? 1
         const searchTerm = encodeURIComponent(query.title ?? '')
-        const url = searchTerm
-            ? `${APC_DOMAIN}/page/${page}/?s=${searchTerm}&post_type=wp-manga`
-            : `${APC_DOMAIN}/home-3/page/${page}/`
+        const selectedTag = query.includedTags?.[0]?.id
+
+        let url: string
+        if (searchTerm) {
+            url = `${APC_DOMAIN}/page/${page}/?s=${searchTerm}&post_type=wp-manga`
+        } else if (selectedTag) {
+            url = `${APC_DOMAIN}/${selectedTag}/page/${page}/`
+        } else {
+            url = `${APC_DOMAIN}/home-3/page/${page}/`
+        }
 
         const request = App.createRequest({
             url,
