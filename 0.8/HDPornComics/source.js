@@ -730,7 +730,7 @@ var _Sources = (() => {
   var import_types = __toESM(require_lib());
   var HDPC_DOMAIN = "https://hdporncomics.com";
   var HDPornComicsInfo = {
-    version: "1.0.0",
+    version: "1.0.1",
     name: "HDPornComics",
     icon: "icon.png",
     author: "LaizyWaizy",
@@ -759,6 +759,13 @@ var _Sources = (() => {
     { id: "tag/harem", label: "Harem" },
     { id: "tag/futanari", label: "Futanari" },
     { id: "tag/lesbian", label: "Lesbian" }
+  ];
+  var HOME_ROWS = [
+    { id: "latest", title: "Latest Comics", path: "" },
+    { id: "3d", title: "3D Comics", path: "tag/3d" },
+    { id: "hentai", title: "Hentai", path: "tag/hentai" },
+    { id: "parody", title: "Parody", path: "tag/parody" },
+    { id: "superhero", title: "Superhero", path: "tag/superhero" }
   ];
   var HDPornComics = class {
     constructor(cheerio) {
@@ -966,28 +973,41 @@ var _Sources = (() => {
         containsMoreItems: false,
         type: import_types.HomeSectionType.featured
       });
-      const latestSection = App.createHomeSection({
-        id: "latest",
-        title: "Latest Comics",
-        containsMoreItems: true,
-        type: import_types.HomeSectionType.singleRowNormal
-      });
       sectionCallback(featuredSection);
-      sectionCallback(latestSection);
-      const latestReq = App.createRequest({
-        url: `${HDPC_DOMAIN}/`,
-        method: "GET"
+      const sections = HOME_ROWS.map((row) => {
+        const section = App.createHomeSection({
+          id: row.id,
+          title: row.title,
+          containsMoreItems: true,
+          type: import_types.HomeSectionType.singleRowNormal
+        });
+        sectionCallback(section);
+        return { row, section };
       });
-      const latestRes = await this.requestManager.schedule(latestReq, 1);
-      const latestTiles = this.parseTiles(this.cheerio.load(latestRes.data));
-      featuredSection.items = latestTiles.slice(0, 6);
-      sectionCallback(featuredSection);
-      latestSection.items = latestTiles;
-      sectionCallback(latestSection);
+      const responses = await Promise.all(
+        sections.map(({ row }) => {
+          const url = row.path ? `${HDPC_DOMAIN}/${row.path}/` : `${HDPC_DOMAIN}/`;
+          return this.requestManager.schedule(
+            App.createRequest({ url, method: "GET" }),
+            1
+          );
+        })
+      );
+      responses.forEach((res, idx) => {
+        const tiles = this.parseTiles(this.cheerio.load(res.data));
+        if (idx === 0) {
+          featuredSection.items = tiles.slice(0, 6);
+          sectionCallback(featuredSection);
+        }
+        sections[idx].section.items = tiles;
+        sectionCallback(sections[idx].section);
+      });
     }
     async getViewMoreItems(homepageSectionId, metadata) {
       const page = metadata?.page ?? 1;
-      const url = page === 1 ? `${HDPC_DOMAIN}/` : `${HDPC_DOMAIN}/page/${page}/`;
+      const row = HOME_ROWS.find((r) => r.id === homepageSectionId);
+      const basePath = row?.path ? `${HDPC_DOMAIN}/${row.path}` : HDPC_DOMAIN;
+      const url = page === 1 ? `${basePath}/` : `${basePath}/page/${page}/`;
       const request = App.createRequest({
         url,
         method: "GET"
