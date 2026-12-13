@@ -730,7 +730,7 @@ var _Sources = (() => {
   var import_types = __toESM(require_lib());
   var APC_DOMAIN = "https://allporncomic.com";
   var AllPornComicInfo = {
-    version: "1.0.2",
+    version: "1.0.3",
     name: "AllPornComic",
     icon: "icon.png",
     author: "LaizyWaizy",
@@ -747,20 +747,20 @@ var _Sources = (() => {
     intents: import_types.SourceIntents.MANGA_CHAPTERS | import_types.SourceIntents.HOMEPAGE_SECTIONS
   };
   var DEFAULT_GENRES = [
-    { id: "porncomic-genre/western", label: "Western" },
+    { id: "porncomic-category/westernh", label: "Western" },
     { id: "porncomic-genre/3d", label: "3D" },
-    { id: "porncomic-genre/manga", label: "Manga" },
-    { id: "porncomic-genre/webtoon", label: "Webtoon" },
-    { id: "porncomic-genre/parody", label: "Parody" },
+    { id: "porncomic-category/hentaib", label: "Hentai" },
+    { id: "porncomic-category/manhwad", label: "Manhwa" },
+    { id: "porncomic-category/cartoonc", label: "Cartoon" },
+    { id: "porncomic-category/familya", label: "Family" },
     { id: "porncomic-genre/superhero", label: "Superhero" },
+    { id: "porncomic-genre/parody", label: "Parody" },
     { id: "porncomic-genre/milf", label: "MILF" },
+    { id: "porncomic-genre/incest", label: "Incest" },
     { id: "porncomic-genre/harem", label: "Harem" },
     { id: "porncomic-genre/furry", label: "Furry" },
-    { id: "porncomic-genre/bdsm", label: "BDSM" },
-    { id: "porncomic-genre/yuri", label: "Yuri" },
-    { id: "porncomic-genre/futanari", label: "Futanari" },
-    { id: "porncomic-genre/interracial", label: "Interracial" },
-    { id: "porncomic-genre/monster", label: "Monster" }
+    { id: "porncomic-genre/femdom", label: "Femdom" },
+    { id: "porncomic-genre/bdsm", label: "BDSM" }
   ];
   var AllPornComic = class {
     constructor(cheerio) {
@@ -792,7 +792,7 @@ var _Sources = (() => {
       $(".c-tabs-item__content, .page-item-detail, .manga__item").each((_, el) => {
         const link = $(el).find(".post-title a, .item-thumb a").first();
         const href = link.attr("href") ?? "";
-        const match = href.match(/\/porncomic\/([^/?#]+)/);
+        const match = href.match(/\/porncomic\/([^/?#]+)\/?$/);
         if (!match) return;
         const id = match[1];
         if (seen.has(id)) return;
@@ -809,6 +809,28 @@ var _Sources = (() => {
           })
         );
       });
+      if (tiles.length === 0) {
+        $('a[href*="/porncomic/"]').each((_, el) => {
+          const href = $(el).attr("href") ?? "";
+          const match = href.match(/\/porncomic\/([^/?#]+)\/?$/);
+          if (!match) return;
+          const id = match[1];
+          if (seen.has(id)) return;
+          const card = $(el).closest("article, li, div");
+          const img = $(el).find("img").first().length ? $(el).find("img").first() : card.find("img").first();
+          const image = (img.attr("data-src") || img.attr("data-lazy-src") || img.attr("src") || "").trim();
+          if (!image) return;
+          seen.add(id);
+          const rawTitle = card.find("h1, h2, h3, h4, h5").first().text().trim() || $(el).attr("title")?.trim() || $(el).text().trim() || id.replace(/-/g, " ");
+          tiles.push(
+            App.createPartialSourceManga({
+              mangaId: id,
+              title: this.decodeHtml(rawTitle),
+              image
+            })
+          );
+        });
+      }
       return tiles;
     }
     getMangaShareUrl(mangaId) {
@@ -821,17 +843,17 @@ var _Sources = (() => {
       });
       const response = await this.requestManager.schedule(request, 1);
       const $ = this.cheerio.load(response.data);
-      const title = this.decodeHtml($(".post-title h1").first().text().trim() || mangaId);
-      const image = $(".summary_image img").attr("data-src") || $(".summary_image img").attr("src") || "";
+      const title = this.decodeHtml($(".post-title h1, h1").first().text().trim() || mangaId);
+      const image = $(".summary_image img").attr("data-src") || $(".summary_image img").attr("src") || $('meta[property="og:image"]').attr("content") || "";
       const desc = this.decodeHtml($(".summary__content").text().trim() || "No description available.");
       const author = this.decodeHtml($(".author-content a").first().text().trim() || "Unknown");
       const artist = this.decodeHtml($(".artist-content a").first().text().trim() || author);
       const status = $(".post-status .summary-content").last().text().trim() || "Ongoing";
       const tags = [];
-      $(".genres-content a, .tags-content a").each((_, el) => {
+      $('.genres-content a, .tags-content a, a[href*="/porncomic-genre/"], a[href*="/porncomic-category/"]').each((_, el) => {
         const label = this.decodeHtml($(el).text().trim());
         const href = $(el).attr("href") ?? "";
-        const match = href.match(/\/((?:porncomic-genre|porncomic-tag)\/[^/?#]+)/);
+        const match = href.match(/\/((?:porncomic-genre|porncomic-category|porncomic-tag)\/[^/?#]+)/);
         const id = match ? match[1] : "";
         if (label && id && !tags.some((t) => t.id === id)) {
           tags.push(App.createTag({ id, label }));
@@ -901,31 +923,27 @@ var _Sources = (() => {
       });
     }
     async getSearchTags() {
-      const request = App.createRequest({
-        url: `${APC_DOMAIN}/home-3/`,
-        method: "GET"
-      });
-      const response = await this.requestManager.schedule(request, 1);
-      const $ = this.cheerio.load(response.data);
-      const genres = [];
-      const seen = /* @__PURE__ */ new Set();
-      $('a[href*="/porncomic-genre/"]').each((_, el) => {
-        const href = $(el).attr("href") ?? "";
-        const match = href.match(/\/(porncomic-genre\/[^/?#]+)/);
-        if (!match) return;
-        const id = match[1];
-        if (seen.has(id)) return;
-        const label = this.decodeHtml($(el).clone().children().remove().end().text().trim());
-        if (!label) return;
-        seen.add(id);
-        genres.push(App.createTag({ id, label }));
-      });
-      if (genres.length === 0) {
-        for (const g of DEFAULT_GENRES) {
-          genres.push(App.createTag({ id: g.id, label: g.label }));
-        }
-      } else {
-        genres.sort((a, b) => a.label.localeCompare(b.label));
+      const genres = DEFAULT_GENRES.map((g) => App.createTag({ id: g.id, label: g.label }));
+      try {
+        const request = App.createRequest({
+          url: `${APC_DOMAIN}/`,
+          method: "GET"
+        });
+        const response = await this.requestManager.schedule(request, 1);
+        const $ = this.cheerio.load(response.data);
+        const seen = new Set(genres.map((g) => g.id));
+        $('a[href*="/porncomic-category/"], a[href*="/porncomic-genre/"]').each((_, el) => {
+          const href = $(el).attr("href") ?? "";
+          const match = href.match(/\/((?:porncomic-category|porncomic-genre)\/[^/?#]+)/);
+          if (!match) return;
+          const id = match[1];
+          if (seen.has(id)) return;
+          const label = this.decodeHtml($(el).clone().children().remove().end().text().trim());
+          if (!label) return;
+          seen.add(id);
+          genres.push(App.createTag({ id, label }));
+        });
+      } catch {
       }
       return [
         App.createTagSection({
@@ -941,11 +959,11 @@ var _Sources = (() => {
       const selectedTag = query.includedTags?.[0]?.id;
       let url;
       if (searchTerm) {
-        url = `${APC_DOMAIN}/page/${page}/?s=${searchTerm}&post_type=wp-manga`;
+        url = page === 1 ? `${APC_DOMAIN}/?s=${searchTerm}&post_type=wp-manga` : `${APC_DOMAIN}/page/${page}/?s=${searchTerm}&post_type=wp-manga`;
       } else if (selectedTag) {
-        url = `${APC_DOMAIN}/${selectedTag}/page/${page}/`;
+        url = page === 1 ? `${APC_DOMAIN}/${selectedTag}/` : `${APC_DOMAIN}/${selectedTag}/page/${page}/`;
       } else {
-        url = `${APC_DOMAIN}/home-3/page/${page}/`;
+        url = page === 1 ? `${APC_DOMAIN}/home-3/` : `${APC_DOMAIN}/home-3/page/${page}/`;
       }
       const request = App.createRequest({
         url,
@@ -1004,7 +1022,7 @@ var _Sources = (() => {
     }
     async getViewMoreItems(homepageSectionId, metadata) {
       const page = metadata?.page ?? 1;
-      const url = homepageSectionId === "popular" ? `${APC_DOMAIN}/porncomic/page/${page}/?m_orderby=views` : `${APC_DOMAIN}/home-3/page/${page}/`;
+      const url = homepageSectionId === "popular" ? page === 1 ? `${APC_DOMAIN}/porncomic/?m_orderby=views` : `${APC_DOMAIN}/porncomic/page/${page}/?m_orderby=views` : page === 1 ? `${APC_DOMAIN}/home-3/` : `${APC_DOMAIN}/home-3/page/${page}/`;
       const request = App.createRequest({
         url,
         method: "GET"
