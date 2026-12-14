@@ -730,7 +730,7 @@ var _Sources = (() => {
   var import_types = __toESM(require_lib());
   var EM_DOMAIN = "https://comics.8muses.com";
   var EightMusesInfo = {
-    version: "1.0.0",
+    version: "1.0.1",
     name: "8muses",
     icon: "icon.png",
     author: "LaizyWaizy",
@@ -747,14 +747,14 @@ var _Sources = (() => {
     intents: import_types.SourceIntents.MANGA_CHAPTERS | import_types.SourceIntents.HOMEPAGE_SECTIONS | import_types.SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
   };
   var DEFAULT_CATEGORIES = [
-    { id: "comics/album/Fakku-Comics", label: "Fakku Comics" },
-    { id: "comics/album/MilfToon-Comics", label: "MilfToon" },
-    { id: "comics/album/Jab-Comics", label: "Jab Comics" },
-    { id: "comics/album/Affect3D-Comics", label: "Affect3D" },
-    { id: "comics/album/Various-Authors", label: "Various Authors" },
-    { id: "comics/album/Hentai-and-Manga-English", label: "Hentai & Manga" },
-    { id: "comics/album/Western-Comics", label: "Western Comics" },
-    { id: "comics/album/3D-Comics", label: "3D Comics" }
+    { id: "porn/album/Fakku-Comics", label: "Fakku Comics" },
+    { id: "porn/album/MilfToon-Comics", label: "MilfToon" },
+    { id: "porn/album/Jab-Comics", label: "Jab Comics" },
+    { id: "porn/album/Affect3D-Comics", label: "Affect3D" },
+    { id: "porn/album/Various-Authors", label: "Various Authors" },
+    { id: "porn/album/Hentai-and-Manga-English", label: "Hentai & Manga" },
+    { id: "porn/album/Western-Comics", label: "Western Comics" },
+    { id: "porn/album/3D-Comics", label: "3D Comics" }
   ];
   var EightMuses = class {
     constructor(cheerio) {
@@ -779,7 +779,7 @@ var _Sources = (() => {
     }
     async getCloudflareBypassRequestAsync() {
       return App.createRequest({
-        url: `${EM_DOMAIN}/comics`,
+        url: `${EM_DOMAIN}/porn`,
         method: "GET",
         headers: {
           "referer": `${EM_DOMAIN}/`,
@@ -796,9 +796,9 @@ var _Sources = (() => {
     parseTiles($) {
       const tiles = [];
       const seen = /* @__PURE__ */ new Set();
-      $("a.c-tile, .gallery a").each((_, el) => {
+      $('a.c-tile, .gallery a, a[href*="/album/"]').each((_, el) => {
         const href = ($(el).attr("href") ?? "").trim();
-        if (!href.includes("/comics/album/")) return;
+        if (!href.includes("/album/")) return;
         const id = href.replace(/^https?:\/\/[^/]+/, "").replace(/^\//, "").split(/[?#]/)[0];
         if (!id || seen.has(id)) return;
         const img = $(el).find("img").first();
@@ -851,9 +851,9 @@ var _Sources = (() => {
       const $ = this.cheerio.load(response.data);
       const chapters = [];
       const seen = /* @__PURE__ */ new Set();
-      $("a.c-tile").each((index, el) => {
+      $('a.c-tile, a[href*="/album/"]').each((index, el) => {
         const href = ($(el).attr("href") ?? "").trim();
-        if (!href.includes("/comics/album/")) return;
+        if (!href.includes("/album/")) return;
         const id = href.replace(/^https?:\/\/[^/]+/, "").replace(/^\//, "").split(/[?#]/)[0];
         if (!id || id === mangaId || seen.has(id)) return;
         seen.add(id);
@@ -922,7 +922,7 @@ var _Sources = (() => {
       } else if (selectedTag) {
         url = page === 1 ? `${EM_DOMAIN}/${selectedTag}` : `${EM_DOMAIN}/${selectedTag}/${page}`;
       } else {
-        url = page === 1 ? `${EM_DOMAIN}/comics` : `${EM_DOMAIN}/comics/${page}`;
+        url = page === 1 ? `${EM_DOMAIN}/porn` : `${EM_DOMAIN}/porn/${page}`;
       }
       const request = App.createRequest({
         url,
@@ -952,7 +952,7 @@ var _Sources = (() => {
       sectionCallback(featuredSection);
       sectionCallback(latestSection);
       const res = await this.requestManager.schedule(
-        App.createRequest({ url: `${EM_DOMAIN}/comics`, method: "GET" }),
+        App.createRequest({ url: `${EM_DOMAIN}/porn`, method: "GET" }),
         1
       );
       const tiles = this.parseTiles(this.cheerio.load(res.data));
