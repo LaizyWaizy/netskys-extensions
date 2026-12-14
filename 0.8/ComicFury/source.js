@@ -730,7 +730,7 @@ var _Sources = (() => {
   var import_types = __toESM(require_lib());
   var CF_DOMAIN = "https://comicfury.com";
   var ComicFuryInfo = {
-    version: "1.0.0",
+    version: "1.0.1",
     name: "ComicFury",
     icon: "icon.png",
     author: "LaizyWaizy",
@@ -786,19 +786,18 @@ var _Sources = (() => {
     parseTiles($) {
       const tiles = [];
       const seen = /* @__PURE__ */ new Set();
-      $(".webcomic, .comicbox, .searchresult, tr").each((_, el) => {
-        const profileLink = $(el).find('a[href*="comicprofile.php?url="]').first();
-        const href = profileLink.attr("href") ?? "";
+      $('a[href*="comicprofile.php?url="]').each((_, el) => {
+        const href = $(el).attr("href") ?? "";
         const match = href.match(/url=([^&]+)/);
         if (!match) return;
         const id = match[1].trim();
         if (!id || seen.has(id)) return;
-        const img = $(el).find("img").first();
+        const container = $(el).closest("div, li, tr, article");
+        const img = $(el).find("img").first().length ? $(el).find("img").first() : container.find("img").first();
         const rawImg = img.attr("data-src") || img.attr("src") || "";
-        const image = this.normalizeUrl(rawImg.trim());
-        if (!image) return;
+        const image = rawImg ? this.normalizeUrl(rawImg.trim()) : `${CF_DOMAIN}/images/logo.png`;
         seen.add(id);
-        const title = profileLink.text().trim() || $(el).find("h2, h3, .comictitle").first().text().trim() || img.attr("alt")?.trim() || id;
+        const title = $(el).text().trim() || container.find("h2, h3, h4, strong, .comictitle").first().text().trim() || img.attr("alt")?.trim() || id;
         tiles.push(
           App.createPartialSourceManga({
             mangaId: id,
@@ -908,7 +907,7 @@ var _Sources = (() => {
       const selectedTag = query.includedTags?.[0]?.id;
       const rawQuery = query.title?.trim() || selectedTag || "";
       const encoded = encodeURIComponent(rawQuery);
-      const url = encoded ? `${CF_DOMAIN}/search.php?query=${encoded}&adult=1&page=${page}` : `${CF_DOMAIN}/search.php?query=&adult=1&sort=updated&page=${page}`;
+      const url = encoded ? `${CF_DOMAIN}/search.php?query=${encoded}&adult=1&page=${page}` : `${CF_DOMAIN}/search.php?adult=1&sort=updated&page=${page}`;
       const request = App.createRequest({
         url,
         method: "GET"
@@ -922,30 +921,21 @@ var _Sources = (() => {
       });
     }
     async getHomePageSections(sectionCallback) {
-      const featuredSection = App.createHomeSection({
-        id: "featured",
-        title: "Featured",
-        containsMoreItems: false,
-        type: import_types.HomeSectionType.featured
-      });
       const latestSection = App.createHomeSection({
         id: "latest",
         title: "Recently Updated (18+)",
         containsMoreItems: true,
         type: import_types.HomeSectionType.singleRowNormal
       });
-      sectionCallback(featuredSection);
       sectionCallback(latestSection);
       const res = await this.requestManager.schedule(
         App.createRequest({
-          url: `${CF_DOMAIN}/search.php?query=&adult=1&sort=updated&page=1`,
+          url: `${CF_DOMAIN}/search.php?adult=1&sort=updated&page=1`,
           method: "GET"
         }),
         1
       );
       const tiles = this.parseTiles(this.cheerio.load(res.data));
-      featuredSection.items = tiles.slice(0, 6);
-      sectionCallback(featuredSection);
       latestSection.items = tiles;
       sectionCallback(latestSection);
     }
